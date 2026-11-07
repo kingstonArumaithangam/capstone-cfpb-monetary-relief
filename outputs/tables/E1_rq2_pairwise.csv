@@ -1,0 +1,7 @@
+Pair,chi2,p,p (Bonferroni x6),Cramer's V
+Money transfer / virtual currency vs Prepaid card,1577.54,0.0,0.0,0.351
+Money transfer / virtual currency vs Checking / savings account,319.07,2.3100537571099727e-71,1.3860322542659836e-70,0.094
+Money transfer / virtual currency vs Credit card,255.42,1.7108024613542305e-57,1.0264814768125383e-56,0.075
+Prepaid card vs Checking / savings account,1019.08,1.2787710565885148e-223,7.672626339531089e-223,0.18
+Prepaid card vs Credit card,1259.99,5.590185110041149e-276,3.3541110660246895e-275,0.175
+Checking / savings account vs Credit card,15.41,8.670611937669715e-05,0.0005202367162601829,0.015

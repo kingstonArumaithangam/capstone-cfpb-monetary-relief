@@ -1,0 +1,13 @@
+,Missing %,Handling
+Tags,84.75,Missing means no tag -> filled with 'None'
+Consumer complaint narrative,43.78,Kept as missing; RQ3 uses only rows with text
+Sub-issue,8.74,EDA only; filled with 'Unknown'
+State,0.61,Missing -> region 'Other'
+Issue,0.0,Missing -> grouped into 'Other'
+Sub-product,0.0,EDA only; filled with 'Unknown'
+Product,0.0,No missing values
+Date received,0.0,No missing values
+Company,0.0,No missing values
+Submitted via,0.0,Missing -> 'Unknown'
+Company response to consumer,0.0,No missing values
+Complaint ID,0.0,No missing values

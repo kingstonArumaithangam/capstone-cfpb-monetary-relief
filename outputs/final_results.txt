@@ -1,0 +1,447 @@
+
+==============================================================================
+PART A  DATA CLEANING AND PREPROCESSING
+==============================================================================
+Source file: CCDB_Export_5_September_2023_through_March_2024.csv
+Raw rows: 945,532   Columns: 16
+Duplicate Complaint IDs (raw): 0
+
+A1. Scoping steps
+                                      Rows  Removed
+Raw complaints                      945532        0
+After excluding credit reporting    164073   781459
+After keeping closed outcomes only  163699      374
+
+A2. Company response categories in the raw file
+                                   Rows  Percent
+Company response to consumer                    
+Closed with non-monetary relief  470167    49.73
+Closed with explanation          461465    48.80
+Closed with monetary relief       13351     1.41
+Untimely response                   538     0.06
+MISSING                              11     0.00
+
+A3. Missing values (% of raw rows)
+                              Missing %
+Tags                              94.58
+Consumer complaint narrative      66.28
+Company public response           40.42
+Sub-issue                          1.77
+State                              0.22
+Sub-product                        0.00
+Issue                              0.00
+Date received                      0.00
+Company                            0.00
+Product                            0.00
+ZIP code                           0.00
+Submitted via                      0.00
+Date sent to company               0.00
+Company response to consumer       0.00
+Timely response?                   0.00
+Complaint ID                       0.00
+
+A4. Missing values after scoping (% of scoped rows) and handling
+                              Missing %                                       Handling
+Tags                              84.75     Missing means no tag -> filled with 'None'
+Consumer complaint narrative      43.78  Kept as missing; RQ3 uses only rows with text
+Sub-issue                          8.74                EDA only; filled with 'Unknown'
+State                              0.61                      Missing -> region 'Other'
+Issue                              0.00                Missing -> grouped into 'Other'
+Sub-product                        0.00                EDA only; filled with 'Unknown'
+Product                            0.00                              No missing values
+Date received                      0.00                              No missing values
+Company                            0.00                              No missing values
+Submitted via                      0.00                           Missing -> 'Unknown'
+Company response to consumer       0.00                              No missing values
+Complaint ID                       0.00                              No missing values
+
+A5. Duplicate checks (scoped data)
+Duplicate Complaint IDs: 0
+Duplicate narratives (identical text): 7,772 (8.45% of narratives)
+Handling: identical texts are kept because each complaint ID is a separate case; overlap between the training and test sets is checked in Part G.
+
+A6. Narrative length and outliers (words, rows with text)
+         Words
+count  92029.0
+mean     203.3
+std      253.2
+min        1.0
+25%       64.0
+50%      136.0
+75%      253.0
+95%      590.0
+99%     1177.0
+max     5911.0
+IQR upper fence: 536 words; above fence: 5,681 (6.2%)
+Very short narratives (< 5 words): 86
+Handling: long texts are kept (real complaints) and truncated to 256 tokens for DistilBERT; TF-IDF is not affected by length outliers.
+Narratives containing masked text 'XXXX': 72,138 (78.4%)
+
+A7. Leakage control
+Removed before analysis (recorded after or about the company response): Company public response, Timely response?, Date sent to company
+'Company response to consumer' is used ONLY to build the target 'relief'.
+
+A8. SQLite database
+Database file: data/cfpb.db   table: complaints   rows: 163,699   indexes: Product, Date received, Company
+Example SQL query (relief rate by product):
+                                                Product  complaints  relief_pct
+                                           Prepaid card        4026       36.61
+                            Checking or savings account       27312       15.73
+                                            Credit card       36967       14.60
+     Money transfer, virtual currency, or money service        8776        8.15
+                              Debt or credit management         865        6.36
+Payday loan, title loan, personal loan, or advance loan        4749        4.49
+                                  Vehicle loan or lease        7279        2.51
+                                               Mortgage       12578        2.16
+                                           Student loan       10611        1.05
+                                        Debt collection       50536        0.39
+
+==============================================================================
+PART B  EXPLORATORY DATA ANALYSIS
+==============================================================================
+Scoped rows: 163,699   Monetary relief: 12,912 (7.89%)   No relief: 150,787 (92.11%)   Imbalance ratio 1:11.7
+
+B1. Relief by product
+                                                         Complaints  Relief  Relief %  Share %
+Product                                                                                       
+Prepaid card                                                   4026    1474     36.61     2.46
+Checking or savings account                                   27312    4295     15.73    16.68
+Credit card                                                   36967    5399     14.60    22.58
+Money transfer, virtual currency, or money service             8776     715      8.15     5.36
+Debt or credit management                                       865      55      6.36     0.53
+Payday loan, title loan, personal loan, or advance loan        4749     213      4.49     2.90
+Vehicle loan or lease                                          7279     183      2.51     4.45
+Mortgage                                                      12578     272      2.16     7.68
+Student loan                                                  10611     111      1.05     6.48
+Debt collection                                               50536     195      0.39    30.87
+
+B2. Relief by issue (top 15 + Other)
+                                                                 Complaints  Relief  Relief %  Share %
+issue_g                                                                                               
+Problem with a purchase shown on your statement                        8090    2569     31.76     4.94
+Problem with a lender or other company charging your account           3434     664     19.34     2.10
+Managing an account                                                   15619    2470     15.81     9.54
+Other features, terms, or problems                                     4248     576     13.56     2.60
+Closing an account                                                     3929     472     12.01     2.40
+Other                                                                 48032    5264     10.96    29.34
+Fraud or scam                                                          3282     238      7.25     2.00
+Trouble during payment process                                         6974     177      2.54     4.26
+Getting a credit card                                                  5357     101      1.89     3.27
+Incorrect information on your report                                   4155      71      1.71     2.54
+Dealing with your lender or servicer                                   8232     101      1.23     5.03
+Problem with a company's investigation into an existing problem        6245      50      0.80     3.81
+False statements or representation                                     3172      22      0.69     1.94
+Took or threatened to take negative or legal action                    3949      16      0.41     2.41
+Attempts to collect debt not owed                                     25639      95      0.37    15.66
+Written notification about debt                                       13342      26      0.19     8.15
+
+B3. Relief by region
+           Complaints  Relief  Relief %  Share %
+region                                          
+Northeast       29446    2869      9.74    17.99
+West            35905    3417      9.52    21.93
+Midwest         26683    1918      7.19    16.30
+Other            1400      93      6.64     0.86
+South           70265    4615      6.57    42.92
+
+B4. Relief by submission channel
+               Complaints  Relief  Relief %  Share %
+Submitted via                                       
+Referral             4623     664     14.36     2.82
+Postal mail          1029     130     12.63     0.63
+Phone                8824     959     10.87     5.39
+Web                149223   11159      7.48    91.16
+
+B5. Relief by tags
+                               Complaints  Relief  Relief %  Share %
+Tags                                                                
+Older American                       9700    1370     14.12     5.93
+Older American, Servicemember        2797     341     12.19     1.71
+None                               138737   10310      7.43    84.75
+Servicemember                       12465     891      7.15     7.61
+
+B6. RQ2 crosstab (4 products x relief)
+relief                                              No relief  Relief  Total  Relief %
+Product                                                                               
+Prepaid card                                             2552    1474   4026     36.61
+Checking or savings account                             23017    4295  27312     15.73
+Credit card                                             31568    5399  36967     14.60
+Money transfer, virtual currency, or money service       8061     715   8776      8.15
+
+B7. Narratives and relief (RQ3)
+               Complaints  Relief  Relief %
+has_text                                   
+No narrative        71670    5166      7.21
+Has narrative       92029    7746      8.42
+Narrative words by outcome:
+            mean    25%    50%    75%
+relief                               
+No relief  199.0   61.0  131.0  247.0
+Relief     249.2  106.0  187.0  308.8
+Mann-Whitney U test (words, relief vs no relief): p = 1.54e-226
+
+B8. Monthly trend
+         Complaints  Relief  Relief %
+month                                
+2023-09       20326    1671      8.22
+2023-10       22485    1754      7.80
+2023-11       21140    1765      8.35
+2023-12       21287    1808      8.49
+2024-01       23796    2019      8.48
+2024-02       24558    1837      7.48
+2024-03       30107    2058      6.84
+
+B9. Company level (RQ4)
+Companies in scoped data: 2,478
+Companies with >= 30 complaints: 375 (covering 93.4% of complaints)
+         volume  log10_volume  relief_rate
+count   375.000       375.000      375.000
+mean    407.880         2.089        0.031
+std    1061.111         0.558        0.071
+min      30.000         1.477        0.000
+25%      46.000         1.663        0.000
+50%      82.000         1.914        0.000
+75%     229.500         2.361        0.014
+max    8599.000         3.934        0.426
+Skewness of volume: raw = 4.81, log10 = 1.25
+Top 10 companies by volume:
+                                        volume  relief_rate
+Company                                                    
+JPMORGAN CHASE & CO.                      8599         8.72
+TRANSUNION INTERMEDIATE HOLDINGS, INC.    6766         0.00
+WELLS FARGO & COMPANY                     6711        12.10
+BANK OF AMERICA, NATIONAL ASSOCIATION     6535        33.24
+CAPITAL ONE FINANCIAL CORPORATION         6297        10.23
+Experian Information Solutions Inc.       6297         0.11
+EQUIFAX, INC.                             5763         0.00
+CITIBANK, N.A.                            4912        25.79
+AMERICAN EXPRESS COMPANY                  4384        33.05
+MOHELA                                    4183         2.20
+
+B10. Association between predictors (Cramer's V)
+         Product  Issue  Region  Channel   Tags
+Product    1.000  0.638   0.092    0.121  0.099
+Issue      0.638  1.000   0.095    0.130  0.109
+Region     0.092  0.095   1.000    0.025  0.048
+Channel    0.121  0.130   0.025    1.000  0.100
+Tags       0.099  0.109   0.048    0.100  1.000
+
+==============================================================================
+PART C  FIGURES
+==============================================================================
+fig1: Distribution of the Target Variable (Monetary Relief)
+fig2: Monetary Relief Rate by Product
+fig3: Monetary Relief Rate by Issue (Top 15 Issues and Other)
+fig4: Monetary Relief Rate for the Four RQ2 Products
+fig5: Monthly Complaint Volume and Monetary Relief Rate
+fig6: Narrative Length by Monetary Relief Outcome
+fig7: Distribution of Company Complaint Volume (Companies With at Least 30 Complaints)
+fig8: Company Complaint Volume and Monetary Relief Rate
+
+==============================================================================
+PART D  RQ1 LOGISTIC REGRESSION (main effects, cluster-robust SEs by company)
+==============================================================================
+Reference (baseline) categories: Product = Debt collection; issue_g = Other; region = South; Submitted via = Web; Tags = None
+Predictor columns k = 34
+Converged: True   N = 163,699
+Log-likelihood: -35044.3   Null: -45183.7   McFadden pseudo R2: 0.2244
+Likelihood-ratio test vs null: chi2(34) = 20,278.6, p = 0
+Significant predictors (p < .05): 19 of 34
+                                                                              OR   CI low   CI high       p
+Product_Prepaid card                                                     69.0225  15.4392  308.5731  0.0000
+Product_Credit card                                                      26.8508  15.1386   47.6243  0.0000
+Product_Checking or savings account                                      23.2910   9.9967   54.2648  0.0000
+Product_Money transfer, virtual currency, or money service               11.5878   4.8232   27.8398  0.0000
+Product_Debt or credit management                                         8.1250   3.6934   17.8738  0.0000
+Product_Payday loan, title loan, personal loan, or advance loan           6.1834   2.8471   13.4288  0.0000
+Product_Vehicle loan or lease                                             3.4578   1.3436    8.8987  0.0101
+issue_g_Dealing with your lender or servicer                              2.4500   1.4436    4.1580  0.0009
+Product_Mortgage                                                          2.2035   0.9307    5.2170  0.0724
+issue_g_Problem with a purchase shown on your statement                   2.0211   1.4054    2.9064  0.0001
+issue_g_Trouble during payment process                                    1.3911   0.9767    1.9813  0.0674
+Tags_Older American                                                       1.3205   1.1654    1.4962  0.0000
+region_Northeast                                                          1.2123   1.0782    1.3632  0.0013
+issue_g_Problem with a lender or other company charging your account      1.2121   0.8378    1.7536  0.3074
+Tags_Older American, Servicemember                                        1.1886   0.9964    1.4180  0.0549
+Submitted_via_Referral                                                    1.1520   0.9745    1.3617  0.0974
+region_West                                                               1.1026   1.0068    1.2075  0.0353
+region_Midwest                                                            1.0729   0.9376    1.2276  0.3062
+Submitted_via_Postal mail                                                 1.0413   0.7700    1.4082  0.7927
+issue_g_Managing an account                                               0.9508   0.6890    1.3120  0.7588
+Tags_Servicemember                                                        0.9505   0.8139    1.1099  0.5209
+Submitted_via_Phone                                                       0.8866   0.7192    1.0930  0.2597
+issue_g_False statements or representation                                0.8597   0.4003    1.8461  0.6982
+issue_g_Fraud or scam                                                     0.8058   0.4737    1.3708  0.4258
+issue_g_Closing an account                                                0.7006   0.3680    1.3340  0.2789
+issue_g_Other features, terms, or problems                                0.6843   0.4878    0.9598  0.0280
+region_Other                                                              0.6657   0.4843    0.9151  0.0122
+Product_Student loan                                                      0.6084   0.1879    1.9697  0.4071
+issue_g_Took or threatened to take negative or legal action               0.4967   0.2388    1.0332  0.0611
+issue_g_Attempts to collect debt not owed                                 0.4562   0.2555    0.8147  0.0080
+issue_g_Written notification about debt                                   0.2375   0.1183    0.4767  0.0001
+issue_g_Incorrect information on your report                              0.1183   0.0617    0.2270  0.0000
+issue_g_Getting a credit card                                             0.0859   0.0600    0.1231  0.0000
+issue_g_Problem with a company's investigation into an existing problem   0.0394   0.0134    0.1157  0.0000
+In-sample ROC-AUC (descriptive only): 0.842
+
+VIF (sample of 20,000 rows)
+Max VIF: 10.39 (Product_Checking or savings account);  VIF > 5: 4
+                                                                           VIF
+Product_Checking or savings account                                      10.39
+Product_Credit card                                                       8.98
+Product_Student loan                                                      6.65
+issue_g_Attempts to collect debt not owed                                 5.82
+Product_Mortgage                                                          4.78
+issue_g_Dealing with your lender or servicer                              4.48
+issue_g_Managing an account                                               4.16
+issue_g_Written notification about debt                                   3.74
+Product_Money transfer, virtual currency, or money service                3.42
+Product_Vehicle loan or lease                                             2.55
+issue_g_Trouble during payment process                                    2.15
+Product_Payday loan, title loan, personal loan, or advance loan           2.03
+Product_Prepaid card                                                      1.89
+issue_g_Took or threatened to take negative or legal action               1.87
+issue_g_Closing an account                                                1.86
+issue_g_Problem with a lender or other company charging your account      1.77
+issue_g_False statements or representation                                1.71
+issue_g_Problem with a purchase shown on your statement                   1.59
+issue_g_Fraud or scam                                                     1.58
+issue_g_Problem with a company's investigation into an existing problem   1.40
+issue_g_Getting a credit card                                             1.37
+issue_g_Other features, terms, or problems                                1.30
+region_West                                                               1.20
+region_Northeast                                                          1.18
+region_Midwest                                                            1.17
+Product_Debt or credit management                                         1.17
+issue_g_Incorrect information on your report                              1.15
+Tags_Older American                                                       1.06
+Submitted_via_Phone                                                       1.05
+region_Other                                                              1.04
+Submitted_via_Referral                                                    1.04
+Tags_Servicemember                                                        1.03
+Tags_Older American, Servicemember                                        1.02
+Submitted_via_Postal mail                                                 1.01
+
+==============================================================================
+PART E  RQ2 CHI-SQUARE TEST OF INDEPENDENCE
+==============================================================================
+N = 77,081   chi2(3) = 1,763.38   p = 0   Cramer's V = 0.151
+Minimum expected cell count: 620.7 (assumption: >= 5)
+Pairwise comparisons (Bonferroni):
+                                                                    chi2              p  p (Bonferroni x6)  Cramer's V
+Pair                                                                                                                  
+Money transfer / virtual currency vs Prepaid card                1577.54   0.000000e+00       0.000000e+00       0.351
+Money transfer / virtual currency vs Checking / savings account   319.07   2.310054e-71       1.386032e-70       0.094
+Money transfer / virtual currency vs Credit card                  255.42   1.710802e-57       1.026481e-56       0.075
+Prepaid card vs Checking / savings account                       1019.08  1.278771e-223      7.672626e-223       0.180
+Prepaid card vs Credit card                                      1259.99  5.590185e-276      3.354111e-275       0.175
+Checking / savings account vs Credit card                          15.41   8.670612e-05       5.202367e-04       0.015
+
+==============================================================================
+PART F  RQ4 PEARSON CORRELATION (company level)
+==============================================================================
+Companies: 375
+Pearson r = 0.297, 95% CI [0.201, 0.386], p = 4.66e-09, r2 = 0.088
+Spearman rho (robustness) = 0.305, p = 1.6e-09
+Companies with |z| > 3 on relief rate (possible outliers): 14
+Pearson r without those outliers = 0.277, p = 8.73e-08
+
+==============================================================================
+PART G  RQ3 DATA SPLIT, DE-DUPLICATION, AND FEATURES
+==============================================================================
+Narratives with text: 92,029
+Validation/test rows whose narrative is identical to a training narrative: 378 -> removed to prevent leakage
+Chronological 70/10/20 split after de-duplication:
+        rows  relief      start        end  Relief %
+split                                               
+train  64420    5671 2023-09-01 2024-02-07      8.80
+valid   9039     732 2024-02-07 2024-02-27      8.10
+test   18192    1341 2024-02-27 2024-03-31      7.37
+Structured one-hot columns: 31 (one baseline per variable dropped; no scaling needed because all values are 0/1)
+Company/app name words masked in M2-masked: 2,402
+TF-IDF vocabulary: 50,000 terms; masked: 50,000 terms
+
+==============================================================================
+PART H  RQ3 MODELS
+==============================================================================
+M1 Structured LR: trained in 0.2 s
+M2 TF-IDF + structured LR: trained in 7.7 s
+M2m TF-IDF (names masked) + structured LR: trained in 8.9 s
+M3 device: cuda (Tesla T4)
+M3 training rows (stratified sample): 30,000
+M3 DistilBERT: trained 2 epochs in 25.2 min
+
+==============================================================================
+PART I  RQ3 EVALUATION
+==============================================================================
+Recall target on validation: 0.70
+Equal review budget: top 24.98% of complaints (M1's validation flag rate at the target)
+
+I1. Training vs test performance (threshold set on validation for 70% recall)
+                                           Threshold  Train ROC-AUC  Test ROC-AUC  Train PR-AUC  Test PR-AUC  Train Recall  Test Recall  Train Precision  Test Precision  Train F1  Test F1
+Model                                                                                                                                                                                      
+M1 Structured LR                               0.677          0.834         0.851         0.286        0.266         0.695        0.653            0.237           0.230     0.353    0.340
+M2 TF-IDF + structured LR                      0.571          0.968         0.904         0.698        0.416         0.944        0.661            0.471           0.342     0.628    0.450
+M2m TF-IDF (names masked) + structured LR      0.540          0.960         0.887         0.654        0.361         0.945        0.673            0.410           0.298     0.572    0.413
+M3 DistilBERT                                  0.306          0.907         0.904         0.515        0.440         0.744        0.673            0.368           0.351     0.493    0.461
+
+I2. Test performance at the 70% validation-recall threshold
+                                           Recall  Precision     F1  Flagged   TP   FN    FP     TN  ROC-AUC  PR-AUC
+Model                                                                                                               
+M1 Structured LR                            0.653      0.230  0.340     3811  876  465  2935  13916    0.851   0.266
+M2 TF-IDF + structured LR                   0.661      0.342  0.450     2597  887  454  1710  15141    0.904   0.416
+M2m TF-IDF (names masked) + structured LR   0.673      0.298  0.413     3028  903  438  2125  14726    0.887   0.361
+M3 DistilBERT                               0.673      0.351  0.461     2573  903  438  1670  15181    0.904   0.440
+
+I3. Test performance at an EQUAL review budget (same number of complaints flagged)
+                                           Flagged  Recall  Precision     F1    TP   FN    FP     TN
+Model                                                                                               
+M1 Structured LR                              4544   0.729      0.215  0.332   977  364  3567  13284
+M2 TF-IDF + structured LR                     4544   0.868      0.256  0.396  1164  177  3380  13471
+M2m TF-IDF (names masked) + structured LR     4544   0.819      0.242  0.373  1098  243  3446  13405
+M3 DistilBERT                                 4544   0.841      0.248  0.383  1128  213  3416  13435
+
+I4. McNemar test on recall at equal budget (relief cases only; one-sided: model > M1)
+                                                 Challenger right, baseline wrong  Baseline right, challenger wrong   one-sided p Decision (alpha = .05)
+Comparison                                                                                                                                              
+M2 TF-IDF + structured LR vs M1                                               224                                37  4.186339e-34              Reject H0
+M2m TF-IDF (names masked) + structured LR vs M1                               179                                58  7.550447e-16              Reject H0
+M3 DistilBERT vs M1                                                           210                                59  2.452663e-21              Reject H0
+M3 DistilBERT vs M2                                                            51                                87  9.992301e-01      Fail to reject H0
+
+BEST MODEL (highest recall at equal review budget; tie-break PR-AUC): M2 TF-IDF + structured LR
+  recall 0.868 vs M1 0.729; PR-AUC 0.416 vs M1 0.266
+
+I5. Top M2 text terms (towards relief / towards no relief)
+   Towards relief  Coef (+) Towards no relief  Coef (-)
+0        comenity     5.878          cash app    -6.307
+1             fee     5.326           vanilla    -4.947
+2            fees     4.914           cashapp    -4.155
+3    bank america     4.801       application    -3.408
+4         america     4.760            affirm    -3.274
+5             boa     4.314          netspend    -3.037
+6        received     4.045      vanilla gift    -3.020
+7          refund     3.893            rights    -2.930
+8         charged     3.732             chime    -2.695
+9          penfed     3.599        chase bank    -2.665
+10         mohela     3.508             zelle    -2.664
+11           citi     3.310         robinhood    -2.315
+12   credit karma     3.246     credit report    -2.282
+13          venmo     3.231         companies    -2.203
+14          karma     3.223            nelnet    -2.169
+Top masked-model terms towards relief: fee, fees, refund, received, bofa, charged, penfed, bank, balance, charges, late fees, late fee, reasonable, company claim, despite
+
+==============================================================================
+PART J  DEPLOYMENT ARTIFACTS AND EXAMPLE USE CASE
+==============================================================================
+Saved deployable model: outputs/model/relief_model.joblib (M2 TF-IDF + structured LR; threshold 0.571; size 2.5 MB)
+Example use case (three test complaints scored with predict_relief):
+  [Checking or savings account | Managing an account] actual relief = 1 -> probability 0.569, flag = standard queue
+     text: I had constant charges showing up in my account and I brushed them off until XXXX XXXX  from the same vendor were showing up on my account for the same amounts ...
+  [Credit card | Fees or interest] actual relief = 1 -> probability 0.876, flag = REVIEW FIRST
+     text: In XX/XX/XXXX, Commenity Bank/Express charged finance charges on a paid in full account. The account was paid in full on XX/XX/XXXX and the finance charges were...
+  [Money transfer, virtual currency, or money service | Money was not available when promised] actual relief = 0 -> probability 0.081, flag = standard queue
+     text: I have a cash app linked to my XXXX XXXX XXXX XXXX XXXX account. I send and receive funds through this account. On XX/XX/XXXX, a tenant cash app my rent in the ...
+Scoring time: 16 ms per complaint (CPU)
+
+Total run time: 41.3 minutes

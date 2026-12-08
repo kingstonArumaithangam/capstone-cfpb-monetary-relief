@@ -1,0 +1,5 @@
+Comparison,"Challenger right, baseline wrong","Baseline right, challenger wrong",one-sided p,Decision (alpha = .05)
+M2 TF-IDF + structured LR vs M1,224,37,4.186339208528884e-34,Reject H0
+M2m TF-IDF (names masked) + structured LR vs M1,179,58,7.550447492415987e-16,Reject H0
+M3 DistilBERT vs M1,210,59,2.4526634565813892e-21,Reject H0
+M3 DistilBERT vs M2,51,87,0.9992300725157381,Fail to reject H0
